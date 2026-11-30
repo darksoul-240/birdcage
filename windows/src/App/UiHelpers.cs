@@ -8,27 +8,56 @@ using MediaBrushes = System.Windows.Media.Brushes;
 
 namespace BirdcageApp
 {
+    // ═══════════════════════════════════════════════════════════════════
+    //  BIRDCAGE  —  Tactical Detention / High-Security Panopticon Theme
+    //  "High-Security Digital Solitary meets brutalist telemetry."
+    // ═══════════════════════════════════════════════════════════════════
     public static class UiTheme
     {
-        public static readonly MediaBrush BgWindow = FreezeBrush(18, 18, 22);
-        public static readonly MediaBrush BgDeep = FreezeBrush(11, 11, 13);
-        public static readonly MediaBrush BgCard = FreezeBrush(26, 26, 33);
-        public static readonly MediaBrush BgCardHover = FreezeBrush(35, 35, 44);
-        public static readonly MediaBrush BgInput = FreezeBrush(20, 20, 26);
-        public static readonly MediaBrush BorderSubtle = FreezeBrush(44, 44, 54);
-        public static readonly MediaBrush TextPrimary = FreezeBrush(244, 244, 246);
-        public static readonly MediaBrush TextSecondary = FreezeBrush(154, 154, 166);
-        public static readonly MediaBrush TextMuted = FreezeBrush(106, 106, 118);
+        // ── Surfaces ──────────────────────────────────────────────────
+        public static readonly MediaBrush BgWindow     = FreezeBrush(0x0B, 0x0C, 0x0E);  // obsidian matte
+        public static readonly MediaBrush BgDeep       = FreezeBrush(0x07, 0x08, 0x09);  // void
+        public static readonly MediaBrush BgCard       = FreezeBrush(0x13, 0x15, 0x1A);  // recessed steel
+        public static readonly MediaBrush BgCardHover  = FreezeBrush(0x1C, 0x1F, 0x27);  // slightly lifted
+        public static readonly MediaBrush BgInput      = FreezeBrush(0x0F, 0x10, 0x14);  // terminal input
+        public static readonly MediaBrush BgStripe     = FreezeBrushAlpha(0x18, 0xF5, 0x9E, 0x0B); // caution stripe overlay
 
-        public static readonly MediaBrush Green = FreezeBrush(34, 197, 94);
-        public static readonly MediaBrush GreenSoft = FreezeBrushAlpha(38, 34, 197, 94);
-        public static readonly MediaBrush Red = FreezeBrush(239, 68, 68);
-        public static readonly MediaBrush RedSoft = FreezeBrushAlpha(38, 239, 68, 68);
-        public static readonly MediaBrush Orange = FreezeBrush(245, 158, 11);
-        public static readonly MediaBrush OrangeSoft = FreezeBrushAlpha(38, 245, 158, 11);
-        public static readonly MediaBrush Blue = FreezeBrush(59, 130, 246);
-        public static readonly MediaBrush BlueSoft = FreezeBrushAlpha(34, 59, 130, 246);
+        // ── Hairline borders ──────────────────────────────────────────
+        public static readonly MediaBrush BorderSubtle = FreezeBrush(0x2A, 0x2D, 0x34);  // 1 px hairline
+        public static readonly MediaBrush BorderMid    = FreezeBrush(0x38, 0x3C, 0x48);
+        public static readonly MediaBrush BorderHot    = FreezeBrush(0xF5, 0x9E, 0x0B);  // hazard amber edge
 
+        // ── Typography ───────────────────────────────────────────────
+        public static readonly MediaBrush TextPrimary   = FreezeBrush(0xF0, 0xF2, 0xF5);
+        public static readonly MediaBrush TextSecondary = FreezeBrush(0x9A, 0x9E, 0xAF);
+        public static readonly MediaBrush TextMuted     = FreezeBrush(0x55, 0x59, 0x68);
+        public static readonly MediaBrush TextDim       = FreezeBrush(0x38, 0x3C, 0x48);
+
+        // ── Lockdown Emerald (armed / caged) ──────────────────────────
+        public static readonly MediaBrush Green         = FreezeBrush(0x10, 0xB9, 0x81);
+        public static readonly MediaBrush GreenSoft     = FreezeBrushAlpha(0x28, 0x10, 0xB9, 0x81);
+        public static readonly MediaBrush GreenGlow     = FreezeBrushAlpha(0x50, 0x10, 0xB9, 0x81);
+
+        // ── Siren Crimson (violation / arrest / shame) ────────────────
+        public static readonly MediaBrush Red           = FreezeBrush(0xEF, 0x44, 0x44);
+        public static readonly MediaBrush RedSoft       = FreezeBrushAlpha(0x28, 0xEF, 0x44, 0x44);
+        public static readonly MediaBrush RedGlow       = FreezeBrushAlpha(0x55, 0xEF, 0x44, 0x44);
+        public static readonly MediaBrush RedDeep       = FreezeBrush(0xDC, 0x26, 0x26);
+
+        // ── Hazard Amber (caged mode accent / warnings) ───────────────
+        public static readonly MediaBrush Amber         = FreezeBrush(0xF5, 0x9E, 0x0B);
+        public static readonly MediaBrush AmberSoft     = FreezeBrushAlpha(0x28, 0xF5, 0x9E, 0x0B);
+        public static readonly MediaBrush AmberGlow     = FreezeBrushAlpha(0x50, 0xF5, 0x9E, 0x0B);
+
+        // ── Exposed Warning Orange (unlocked / vulnerable) ────────────
+        public static readonly MediaBrush Orange        = FreezeBrush(0xF9, 0x73, 0x16);
+        public static readonly MediaBrush OrangeSoft    = FreezeBrushAlpha(0x28, 0xF9, 0x73, 0x16);
+
+        // ── Status Blue ───────────────────────────────────────────────
+        public static readonly MediaBrush Blue          = FreezeBrush(0x38, 0xBD, 0xF8);
+        public static readonly MediaBrush BlueSoft      = FreezeBrushAlpha(0x22, 0x38, 0xBD, 0xF8);
+
+        // ── Helpers ───────────────────────────────────────────────────
         private static MediaBrush FreezeBrush(byte r, byte g, byte b)
         {
             SolidColorBrush brush = new SolidColorBrush(MediaColor.FromRgb(r, g, b));
@@ -43,16 +72,20 @@ namespace BirdcageApp
             return brush;
         }
 
+        // ── Typography ───────────────────────────────────────────────
+        /// <summary>Geometric sans-serif for UI labels.</summary>
         public static FontFamily PrimaryFont
         {
             get { return new FontFamily("Segoe UI Variable, Segoe UI, Arial"); }
         }
 
+        /// <summary>Tabular mono for timers, counters, hostnames, case IDs.</summary>
         public static FontFamily MonoFont
         {
             get { return new FontFamily("Cascadia Mono, Consolas, Courier New"); }
         }
 
+        // ── Button factory ────────────────────────────────────────────
         public static Button CreatePillButton(
             string text,
             MediaBrush bg,
@@ -99,7 +132,7 @@ namespace BirdcageApp
             template.Triggers.Add(hoverTrigger);
 
             Trigger disabledTrigger = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
-            disabledTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.42));
+            disabledTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.38));
             template.Triggers.Add(disabledTrigger);
 
             btn.Template = template;
@@ -112,10 +145,10 @@ namespace BirdcageApp
             {
                 Background = BgInput,
                 Foreground = TextPrimary,
-                CaretBrush = TextPrimary,
+                CaretBrush = Amber,
                 BorderBrush = BorderSubtle,
                 BorderThickness = new Thickness(1),
-                FontFamily = PrimaryFont,
+                FontFamily = MonoFont,
                 FontSize = fontSize,
                 Padding = new Thickness(8, 6, 8, 6),
                 VerticalContentAlignment = VerticalAlignment.Center,
@@ -123,6 +156,93 @@ namespace BirdcageApp
             };
             return tb;
         }
+
+        // ── Recessed stat tile (instrumentation gauge look) ──────────
+        public static Border MakeStatTile(int col, string label, out TextBlock valBlock, bool shame = false)
+        {
+            MediaBrush valColor = shame ? Red : Amber;
+            valBlock = new TextBlock
+            {
+                Text = "0",
+                Foreground = valColor,
+                FontFamily = MonoFont,
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            TextBlock lbl = new TextBlock
+            {
+                Text = label,
+                Foreground = TextMuted,
+                FontFamily = PrimaryFont,
+                FontSize = 9,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            StackPanel stack = new StackPanel { Orientation = Orientation.Vertical };
+            stack.Children.Add(valBlock);
+            stack.Children.Add(lbl);
+
+            MediaBrush tileBg = shame
+                ? FreezeBrushAlpha(0x20, 0xEF, 0x44, 0x44)
+                : BgCard;
+            MediaBrush tileBorder = shame ? RedSoft : BorderSubtle;
+
+            Border tile = new Border
+            {
+                Background = tileBg,
+                BorderBrush = tileBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(4, 8, 4, 8),
+                Margin = new Thickness(col == 0 ? 0 : 3, 0, col == 3 ? 0 : 3, 0),
+                Child = stack
+            };
+            Grid.SetColumn(tile, col);
+            return tile;
+        }
+
+        // ── Hairline divider ─────────────────────────────────────────
+        public static Border MakeDivider()
+        {
+            return new Border
+            {
+                Height = 1,
+                Background = BorderSubtle,
+                Margin = new Thickness(0, 5, 0, 10)
+            };
+        }
+
+        // ── Section label (e.g. "CAGED TARGETS") ─────────────────────
+        public static TextBlock MakeSectionLabel(string text)
+        {
+            return new TextBlock
+            {
+                Text = text,
+                Foreground = TextMuted,
+                FontFamily = MonoFont,
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold
+            };
+        }
+
+        // ── Status LED dot ───────────────────────────────────────────
+        public static System.Windows.Shapes.Ellipse MakeStatusLed(MediaBrush color)
+        {
+            var led = new System.Windows.Shapes.Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                Fill = color,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = ((SolidColorBrush)color).Color,
+                    BlurRadius = 7,
+                    ShadowDepth = 0,
+                    Opacity = 0.9
+                }
+            };
+            return led;
+        }
     }
 }
-
