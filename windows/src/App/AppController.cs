@@ -41,6 +41,7 @@ namespace BirdcageApp
         public event Action StateChanged;
         public event Action OpenGauntletRequested;
         public event Action CloseGauntletRequested;
+        public event Action ShutdownRequested;
         public event Action<AppArrestEvent> AppArrested;
 
         public string BlockedPageUrl
@@ -59,6 +60,18 @@ namespace BirdcageApp
                 DateTime? relockAt = Store.RelockAtUtc;
                 if (!relockAt.HasValue) return null;
                 double rem = (relockAt.Value - DateTime.UtcNow).TotalSeconds;
+                return rem > 0 ? rem : 0;
+            }
+        }
+
+        public double? CageLockRemainingSeconds
+        {
+            get
+            {
+                if (!IsBlocked) return null;
+                DateTime? unlockAt = Store.CageUnlockAtUtc;
+                if (!unlockAt.HasValue) return null;
+                double rem = (unlockAt.Value - DateTime.UtcNow).TotalSeconds;
                 return rem > 0 ? rem : 0;
             }
         }
@@ -103,7 +116,7 @@ namespace BirdcageApp
 
             if (IsBlocked)
             {
-                Store.RecordBlockStarted(null);
+                Store.EnsureBlockStartedOnResume();
                 StartWatchdogs();
             }
 
@@ -123,7 +136,16 @@ namespace BirdcageApp
 
         private void OnTick(object sender, EventArgs e)
         {
-            if (!IsBlocked)
+            if (IsBlocked)
+            {
+                DateTime? unlockAt = Store.CageUnlockAtUtc;
+                if (unlockAt.HasValue && DateTime.UtcNow >= unlockAt.Value)
+                {
+                    AutoUnlockExpired();
+                    return;
+                }
+            }
+            else
             {
                 DateTime? relockAt = Store.RelockAtUtc;
                 if (relockAt.HasValue && DateTime.UtcNow >= relockAt.Value)
@@ -149,6 +171,13 @@ namespace BirdcageApp
         }
 
         public void BlockNow()
+        {
+            int mins = Store.LastLockDurationMinutes;
+            double? durationSeconds = mins > 0 ? (double?)(mins * 60.0) : null;
+            BlockNow(durationSeconds);
+        }
+
+        public void BlockNow(double? lockDurationSeconds)
         {
             if (IsBusy) return;
             List<CageTarget> enabled = Store.GetEnabledTargets();
@@ -179,16 +208,20 @@ namespace BirdcageApp
                 {
                     IsBusy = false;
                     IsBlocked = true;
-                    Store.RecordBlockStarted(null);
+                    Store.RecordBlockStarted(lockDurationSeconds, null);
                     StartWatchdogs();
                     TriggerImmediateSweeps();
 
                     if (res.Success)
                     {
+                        string timerNote = (lockDurationSeconds.HasValue && lockDurationSeconds.Value > 0)
+                            ? string.Format(" for {0}", DurationFormatter.Short(lockDurationSeconds.Value))
+                            : "";
                         Banner = new StatusBanner
                         {
                             Kind = BannerKind.Success,
-                            Text = string.Format("Cage SLAMMED SHUT ({0} active rule{1}). Go crush your goals.", enabled.Count, enabled.Count == 1 ? "" : "s")
+                            Text = string.Format("Cage SLAMMED SHUT{0} ({1} active rule{2}). Go crush your goals.",
+                                timerNote, enabled.Count, enabled.Count == 1 ? "" : "s")
                         };
                     }
                     else
@@ -197,6 +230,48 @@ namespace BirdcageApp
                         {
                             Kind = BannerKind.Warning,
                             Text = "Active Watchdogs LOCKED (" + res.Message + ")"
+                        };
+                    }
+                    NotifyChanged();
+                }));
+            });
+        }
+
+        private void AutoUnlockExpired()
+        {
+            if (IsBusy) return;
+            IsBusy = true;
+            NotifyChanged();
+
+            if (CloseGauntletRequested != null)
+            {
+                CloseGauntletRequested();
+            }
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                HostsBlockerResult res = HostsBlocker.RemoveBlock();
+                _dispatcher.BeginInvoke((Action)(() =>
+                {
+                    IsBusy = false;
+                    IsBlocked = false;
+                    StopWatchdogs();
+                    Store.RecordUnblockCompleted(null, false, null);
+
+                    if (!res.Success && HostsBlocker.IsCurrentlyBlocked())
+                    {
+                        Banner = new StatusBanner
+                        {
+                            Kind = BannerKind.Warning,
+                            Text = "Focus timer complete! Watchdogs released, but UAC was cancelled so hosts entries remain."
+                        };
+                    }
+                    else
+                    {
+                        Banner = new StatusBanner
+                        {
+                            Kind = BannerKind.Success,
+                            Text = "Focus timer complete! Cage released automatically. Set a new lockdown when ready."
                         };
                     }
                     NotifyChanged();
@@ -274,20 +349,25 @@ namespace BirdcageApp
                     IsBlocked = false;
                     StopWatchdogs();
                     Store.ClearRelockTimer();
+                    Store.ClearCageUnlockTimer();
                     Store.RecordUnblockCompleted(null, true, null);
 
-                    string msg = Roasts.Random(Roasts.MasterSwitchRoasts);
                     if (!res.Success && HostsBlocker.IsCurrentlyBlocked())
                     {
-                        msg = "Master Off disarmed watchdogs, but UAC was cancelled so hosts file still has entries. Click Master Off again & approve UAC to clear hosts.";
+                        Banner = new StatusBanner
+                        {
+                            Kind = BannerKind.Warning,
+                            Text = "Master Off disarmed watchdogs, but UAC was cancelled so hosts file still has entries. Click Master Off again & approve UAC to clear hosts and exit."
+                        };
+                        NotifyChanged();
+                        return;
                     }
 
-                    Banner = new StatusBanner
-                    {
-                        Kind = BannerKind.Info,
-                        Text = msg
-                    };
                     NotifyChanged();
+                    if (ShutdownRequested != null)
+                    {
+                        ShutdownRequested();
+                    }
                 }));
             });
         }

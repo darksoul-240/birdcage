@@ -117,6 +117,7 @@ namespace BirdcageApp
             _controller.StateChanged += () => _wpfApp.Dispatcher.BeginInvoke((Action)UpdateTrayAppearance);
             _controller.OpenGauntletRequested += () => _wpfApp.Dispatcher.BeginInvoke((Action)OpenGauntletWindow);
             _controller.CloseGauntletRequested += () => _wpfApp.Dispatcher.BeginInvoke((Action)CloseGauntletWindow);
+            _controller.ShutdownRequested += () => _wpfApp.Dispatcher.BeginInvoke((Action)AllowExitAndShutdown);
             _controller.AppArrested += evt => _wpfApp.Dispatcher.BeginInvoke((Action)(() =>
             {
                 if (_controller.Store.PlaySoundOnArrest)
@@ -200,7 +201,15 @@ namespace BirdcageApp
             string tip;
             if (blocked)
             {
-                tip = string.Format("Birdcage — CAGED ({0})", DurationFormatter.Short(_controller.Store.CurrentSessionDuration(null)));
+                double? cageRem = _controller.CageLockRemainingSeconds;
+                if (cageRem.HasValue)
+                {
+                    tip = string.Format("Birdcage — CAGED ({0} left)", DurationFormatter.Short(cageRem.Value));
+                }
+                else
+                {
+                    tip = string.Format("Birdcage — CAGED ({0})", DurationFormatter.Short(_controller.Store.CurrentSessionDuration(null)));
+                }
             }
             else if (passActive)
             {

@@ -148,6 +148,36 @@ namespace BirdcageCore
             }
         }
 
+        public DateTime? CageUnlockAtUtc
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return ParseIso(_state.CageUnlockAt);
+                }
+            }
+        }
+
+        public int LastLockDurationMinutes
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _state.LastLockDurationMinutes;
+                }
+            }
+            set
+            {
+                lock (_sync)
+                {
+                    _state.LastLockDurationMinutes = Math.Max(0, value);
+                    SaveLocked();
+                }
+            }
+        }
+
         public DateTime? BlockedSinceUtc
         {
             get
@@ -447,6 +477,11 @@ namespace BirdcageCore
 
         public void RecordBlockStarted(DateTime? atOverride)
         {
+            RecordBlockStarted(null, atOverride);
+        }
+
+        public void RecordBlockStarted(double? lockDurationSeconds, DateTime? atOverride)
+        {
             DateTime at = atOverride.HasValue ? atOverride.Value : DateTime.UtcNow;
             lock (_sync)
             {
@@ -454,6 +489,24 @@ namespace BirdcageCore
                 if (string.IsNullOrEmpty(_state.BlockedSince))
                 {
                     _state.BlockedSince = at.ToString("o");
+                }
+                _state.RelockAt = null;
+                _state.CageUnlockAt = (lockDurationSeconds.HasValue && lockDurationSeconds.Value > 0)
+                    ? at.AddSeconds(lockDurationSeconds.Value).ToString("o")
+                    : null;
+                SaveLocked();
+            }
+            NotifyChanged();
+        }
+
+        public void EnsureBlockStartedOnResume()
+        {
+            lock (_sync)
+            {
+                _state.IsCaged = true;
+                if (string.IsNullOrEmpty(_state.BlockedSince))
+                {
+                    _state.BlockedSince = DateTime.UtcNow.ToString("o");
                 }
                 _state.RelockAt = null;
                 SaveLocked();
@@ -488,6 +541,7 @@ namespace BirdcageCore
 
                 _state.IsCaged = false;
                 _state.BlockedSince = null;
+                _state.CageUnlockAt = null;
                 _state.RelockAt = relockAfterSeconds.HasValue
                     ? at.AddSeconds(relockAfterSeconds.Value).ToString("o")
                     : null;
@@ -502,6 +556,17 @@ namespace BirdcageCore
             {
                 if (string.IsNullOrEmpty(_state.RelockAt)) return;
                 _state.RelockAt = null;
+                SaveLocked();
+            }
+            NotifyChanged();
+        }
+
+        public void ClearCageUnlockTimer()
+        {
+            lock (_sync)
+            {
+                if (string.IsNullOrEmpty(_state.CageUnlockAt)) return;
+                _state.CageUnlockAt = null;
                 SaveLocked();
             }
             NotifyChanged();

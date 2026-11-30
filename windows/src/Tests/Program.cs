@@ -190,6 +190,7 @@ namespace BirdcageTests
                 // Reload from disk
                 StateStore reloaded = new StateStore(stateFile);
                 Expect(!reloaded.IsCaged, "Coward pull disarms cage");
+                Expect(!reloaded.CageUnlockAtUtc.HasValue, "Unblock clears CageUnlockAtUtc");
                 Expect(reloaded.GetStateCopy().Goals.Count == 2, "Goals persist across reload");
                 Expect(reloaded.GetTargets(TargetKind.Application).Count == 2, "Dynamic apps persist");
                 DailyStats stats = reloaded.TodayStats;
@@ -197,6 +198,28 @@ namespace BirdcageTests
                 Expect(stats.AppsArrested >= 2, "Apps arrested persist");
                 Expect(stats.CowardPulls >= 1, "Coward pull persists");
                 Expect(stats.UnblockAttemptsAbandoned >= 1, "Abandoned attempts persist");
+
+                // Lock timer tests
+                reloaded.LastLockDurationMinutes = 45;
+                reloaded.RecordBlockStarted(2700, t0);
+                Expect(reloaded.IsCaged, "Timed lock cages store");
+                Expect(reloaded.CageUnlockAtUtc.HasValue, "Timed lock sets CageUnlockAtUtc");
+                Expect(Math.Abs((reloaded.CageUnlockAtUtc.Value - t0.AddSeconds(2700)).TotalSeconds) < 1.0,
+                    "CageUnlockAtUtc equals t0 + duration");
+
+                StateStore reloadedTimed = new StateStore(stateFile);
+                Expect(reloadedTimed.LastLockDurationMinutes == 45, "LastLockDurationMinutes persists");
+                Expect(reloadedTimed.CageUnlockAtUtc.HasValue, "CageUnlockAtUtc persists across reload");
+                reloadedTimed.EnsureBlockStartedOnResume();
+                Expect(reloadedTimed.CageUnlockAtUtc.HasValue, "EnsureBlockStartedOnResume preserves CageUnlockAtUtc");
+
+                reloadedTimed.ClearCageUnlockTimer();
+                Expect(!reloadedTimed.CageUnlockAtUtc.HasValue, "ClearCageUnlockTimer clears timer");
+
+                reloadedTimed.RecordBlockStarted(null, t0);
+                Expect(!reloadedTimed.CageUnlockAtUtc.HasValue, "Indefinite lock keeps CageUnlockAtUtc null");
+                reloadedTimed.RecordUnblockCompleted(null, false, t0.AddSeconds(120));
+                Expect(!reloadedTimed.CageUnlockAtUtc.HasValue, "RecordUnblockCompleted clears CageUnlockAtUtc");
             }
             finally
             {

@@ -80,6 +80,10 @@ namespace BirdcageCore
         public bool IsCaged { get; set; }
         public string BlockedSince { get; set; }
         public string RelockAt { get; set; }
+        /// <summary>ISO-8601 UTC time when the cage auto-unlocks. Null = indefinite lock.</summary>
+        public string CageUnlockAt { get; set; }
+        /// <summary>Last user-chosen lock duration in minutes (remembered for the UI picker).</summary>
+        public int LastLockDurationMinutes { get; set; }
         public Dictionary<string, DailyStats> DailyStats { get; set; }
         public bool PlaySoundOnArrest { get; set; }
 
@@ -89,6 +93,7 @@ namespace BirdcageCore
             Targets = new List<CageTarget>();
             DailyStats = new Dictionary<string, DailyStats>();
             PlaySoundOnArrest = true;
+            LastLockDurationMinutes = 60;
         }
     }
 

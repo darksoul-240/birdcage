@@ -21,6 +21,7 @@ namespace BirdcageApp
         private bool _suppressDeactivate;
         private int _activeCageTab;   // 0 = Websites, 1 = Apps
         private bool _showPresets;
+        private int _lockDurationMinutes; // 0 = indefinite (∞)
 
         // Header
         private readonly Ellipse _statusLed;
@@ -65,6 +66,7 @@ namespace BirdcageApp
         public TrayPopoverWindow(AppController controller)
         {
             _controller = controller;
+            _lockDurationMinutes = _controller.Store.LastLockDurationMinutes;
 
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -435,10 +437,25 @@ namespace BirdcageApp
         {
             if (_controller.IsBlocked)
             {
-                double secs = _controller.Store.CurrentSessionDuration(null);
-                TimeSpan ts = TimeSpan.FromSeconds(secs);
-                _sessionOdometer.Text = string.Format("{0:D2}:{1:D2}:{2:D2}",
-                    (int)ts.TotalHours, ts.Minutes, ts.Seconds);
+                double? cageRem = _controller.CageLockRemainingSeconds;
+                if (cageRem.HasValue)
+                {
+                    TimeSpan remTs = TimeSpan.FromSeconds(Math.Ceiling(cageRem.Value));
+                    _sessionOdometer.Text = string.Format("{0:D2}:{1:D2}:{2:D2}",
+                        (int)remTs.TotalHours, remTs.Minutes, remTs.Seconds);
+                    _sessionOdometer.Foreground = UiTheme.Green;
+                    List<CageTarget> enabled = _controller.Store.GetEnabledTargets();
+                    _subtitleText.Text = string.Format("{0} target{1} · unlocks in {2}",
+                        enabled.Count, enabled.Count == 1 ? "" : "s", DurationFormatter.Short(cageRem.Value));
+                }
+                else
+                {
+                    double secs = _controller.Store.CurrentSessionDuration(null);
+                    TimeSpan ts = TimeSpan.FromSeconds(secs);
+                    _sessionOdometer.Text = string.Format("{0:D2}:{1:D2}:{2:D2}",
+                        (int)ts.TotalHours, ts.Minutes, ts.Seconds);
+                    _sessionOdometer.Foreground = UiTheme.Amber;
+                }
             }
             else
             {
@@ -486,8 +503,17 @@ namespace BirdcageApp
             List<CageTarget> enabled = _controller.Store.GetEnabledTargets();
             if (blocked)
             {
-                _subtitleText.Text = string.Format("{0} target{1} in custody",
-                    enabled.Count, enabled.Count == 1 ? "" : "s");
+                double? cageRem = _controller.CageLockRemainingSeconds;
+                if (cageRem.HasValue)
+                {
+                    _subtitleText.Text = string.Format("{0} target{1} · unlocks in {2}",
+                        enabled.Count, enabled.Count == 1 ? "" : "s", DurationFormatter.Short(cageRem.Value));
+                }
+                else
+                {
+                    _subtitleText.Text = string.Format("{0} target{1} in custody",
+                        enabled.Count, enabled.Count == 1 ? "" : "s");
+                }
             }
             else if (rem.HasValue && rem.Value > 0)
             {
@@ -531,7 +557,7 @@ namespace BirdcageApp
                     null,
                     10, FontWeights.Normal,
                     new Thickness(5, 2, 5, 2), 2);
-                masterOff.ToolTip = "Emergency Master Switch — disarms all cages instantly. Logs a Coward Pull.";
+                masterOff.ToolTip = "Emergency Master Switch — disarms all cages and exits Birdcage instantly. Logs a Coward Pull.";
                 masterOff.IsEnabled = !_controller.IsBusy;
                 masterOff.Click += (s, e) => _controller.MasterSwitchOff();
                 _footerRightPanel.Children.Add(masterOff);
@@ -597,16 +623,149 @@ namespace BirdcageApp
             }
             else
             {
+                // Focus Timer duration selector
+                Border timerBar = new Border
+                {
+                    Background = UiTheme.BgCard,
+                    BorderBrush = UiTheme.BorderSubtle,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Margin = new Thickness(0, 0, 0, 7)
+                };
+
+                Grid timerGrid = new Grid();
+                timerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                timerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                timerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                TextBlock timerLbl = new TextBlock
+                {
+                    Text = "TIMER",
+                    Foreground = UiTheme.TextMuted,
+                    FontFamily = UiTheme.MonoFont,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 8, 0)
+                };
+                Grid.SetColumn(timerLbl, 0);
+                timerGrid.Children.Add(timerLbl);
+
+                StackPanel presetRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                int[] presetMins = new[] { 30, 60, 120, 240, 0 };
+                string[] presetLabels = new[] { "30m", "1h", "2h", "4h", "∞" };
+                for (int i = 0; i < presetMins.Length; i++)
+                {
+                    int minsVal = presetMins[i];
+                    bool active = _lockDurationMinutes == minsVal;
+                    Button pBtn = UiTheme.CreatePillButton(
+                        presetLabels[i],
+                        active ? UiTheme.AmberSoft : UiTheme.BgDeep,
+                        UiTheme.AmberSoft,
+                        active ? UiTheme.Amber : UiTheme.TextMuted,
+                        active ? UiTheme.Amber : UiTheme.BorderSubtle,
+                        9.5, FontWeights.Bold,
+                        new Thickness(6, 2, 6, 2), 2);
+                    pBtn.Margin = new Thickness(0, 0, 4, 0);
+                    pBtn.ToolTip = minsVal == 0
+                        ? "Indefinite lock (Walk of Shame or Master Switch to unlock)"
+                        : string.Format("Auto-unlock after {0}", presetLabels[i]);
+                    pBtn.Click += (s, e) =>
+                    {
+                        _lockDurationMinutes = minsVal;
+                        _controller.Store.LastLockDurationMinutes = minsVal;
+                        RebuildActions(false);
+                    };
+                    presetRow.Children.Add(pBtn);
+                }
+                Grid.SetColumn(presetRow, 1);
+                timerGrid.Children.Add(presetRow);
+
+                // Custom minutes input
+                StackPanel customPanel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                bool isPreset = _lockDurationMinutes == 30 || _lockDurationMinutes == 60 ||
+                                _lockDurationMinutes == 120 || _lockDurationMinutes == 240 || _lockDurationMinutes == 0;
+                TextBox customBox = UiTheme.CreateDarkTextBox(isPreset ? "" : _lockDurationMinutes.ToString(), 10);
+                customBox.Width = 40;
+                customBox.Padding = new Thickness(4, 2, 4, 2);
+                customBox.TextAlignment = TextAlignment.Center;
+                customBox.ToolTip = "Custom focus minutes (press Enter)";
+                customBox.KeyDown += (s, e) =>
+                {
+                    if (e.Key == Key.Enter)
+                    {
+                        int parsed;
+                        if (int.TryParse(customBox.Text.Trim(), out parsed) && parsed > 0)
+                        {
+                            _lockDurationMinutes = Math.Min(parsed, 1440);
+                            _controller.Store.LastLockDurationMinutes = _lockDurationMinutes;
+                            RebuildActions(false);
+                        }
+                    }
+                };
+                customBox.LostFocus += (s, e) =>
+                {
+                    int parsed;
+                    if (int.TryParse(customBox.Text.Trim(), out parsed) && parsed > 0)
+                    {
+                        int clamped = Math.Min(parsed, 1440);
+                        if (clamped != _lockDurationMinutes)
+                        {
+                            _lockDurationMinutes = clamped;
+                            _controller.Store.LastLockDurationMinutes = _lockDurationMinutes;
+                            RebuildActions(false);
+                        }
+                    }
+                };
+                customPanel.Children.Add(customBox);
+                customPanel.Children.Add(new TextBlock
+                {
+                    Text = "m",
+                    Foreground = UiTheme.TextMuted,
+                    FontFamily = UiTheme.MonoFont,
+                    FontSize = 9.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(3, 0, 0, 0)
+                });
+                Grid.SetColumn(customPanel, 2);
+                timerGrid.Children.Add(customPanel);
+
+                timerBar.Child = timerGrid;
+                _actionPanel.Children.Add(timerBar);
+
+                string lockLabel = _lockDurationMinutes > 0
+                    ? string.Format("🔒  ENGAGE LOCKDOWN ({0})", DurationFormatter.Short(_lockDurationMinutes * 60.0))
+                    : "🔒  ENGAGE INDEFINITE LOCKDOWN";
+
                 Button lockBtn = UiTheme.CreatePillButton(
-                    _controller.IsBusy ? "ENGAGING LOCKDOWN..." : "🔒  ENGAGE LOCKDOWN",
+                    _controller.IsBusy ? "ENGAGING LOCKDOWN..." : lockLabel,
                     UiTheme.Green,
                     new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x05, 0x96, 0x69)),
                     UiTheme.BgDeep,
                     null,
-                    13, FontWeights.Bold,
+                    12.5, FontWeights.Bold,
                     new Thickness(12, 10, 12, 10), 4);
                 lockBtn.IsEnabled = !_controller.IsBusy;
-                lockBtn.Click += (s, e) => _controller.BlockNow();
+                lockBtn.Click += (s, e) =>
+                {
+                    int parsed;
+                    if (int.TryParse(customBox.Text.Trim(), out parsed) && parsed > 0)
+                    {
+                        _lockDurationMinutes = Math.Min(parsed, 1440);
+                    }
+                    _controller.Store.LastLockDurationMinutes = _lockDurationMinutes;
+                    double? durSecs = _lockDurationMinutes > 0 ? (double?)(_lockDurationMinutes * 60.0) : null;
+                    _controller.BlockNow(durSecs);
+                };
                 _actionPanel.Children.Add(lockBtn);
             }
         }
